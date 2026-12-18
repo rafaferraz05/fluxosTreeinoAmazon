@@ -30,10 +30,10 @@ jobs:
 
     steps:
       # 1. Configura o Node.js (versão LTS)
-      - task: NodeTool@0
+      - task: UseNode@1
         displayName: Configurar Node.js
         inputs:
-          versionSpec: '24.x'
+          version: '24.x'
 
       # 2. Instala as dependências do projeto
       - script: npm ci
