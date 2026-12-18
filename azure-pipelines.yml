@@ -1,0 +1,68 @@
+# Pipeline de testes E2E (Playwright) no Azure Pipelines
+# Equivalente ao .github/workflows/playwright.yml, adaptado para o Azure DevOps.
+
+# Quando a pipeline roda: a cada push e a cada pull request na main/master
+trigger:
+  branches:
+    include:
+      - main
+      - master
+
+pr:
+  branches:
+    include:
+      - main
+      - master
+
+# Máquina virtual Linux fornecida pela Microsoft (igual ao ubuntu-latest do GitHub)
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  # O playwright.config.ts usa process.env.CI para ativar retries, 1 worker e forbidOnly.
+  # O GitHub Actions define CI automaticamente; o Azure não, então definimos aqui.
+  CI: 'true'
+
+jobs:
+  - job: playwright_tests
+    displayName: Playwright Tests
+    timeoutInMinutes: 60
+
+    steps:
+      # 1. Configura o Node.js (versão LTS)
+      - task: NodeTool@0
+        displayName: Configurar Node.js
+        inputs:
+          versionSpec: '24.x'
+
+      # 2. Instala as dependências do projeto
+      - script: npm ci
+        displayName: Instalar dependências
+
+      # 3. Instala os navegadores do Playwright
+      - script: npx playwright install --with-deps
+        displayName: Instalar navegadores do Playwright
+
+      # 4. Roda os testes, gerando o relatório HTML e um XML (JUnit) para o Azure
+      - script: npx playwright test --reporter=html,junit
+        displayName: Rodar testes Playwright
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: results/junit.xml
+
+      # 5. Publica os resultados na aba "Tests" da execução (mesmo se algum teste falhar)
+      - task: PublishTestResults@2
+        displayName: Publicar resultados dos testes
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: results/junit.xml
+          testRunTitle: Playwright E2E
+
+      # 6. Guarda o relatório HTML do Playwright como artefato para download
+      - task: PublishPipelineArtifact@1
+        displayName: Publicar relatório HTML
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: playwright-report
+          artifact: playwright-report
+          publishLocation: pipeline
